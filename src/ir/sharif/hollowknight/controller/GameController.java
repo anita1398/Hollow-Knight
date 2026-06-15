@@ -144,6 +144,10 @@ public final class GameController {
                 model.screen = GameModel.Screen.MAIN;
                 model.toast("Game saved");
             }
+            case "quit-from-game" -> {
+                saveManager.save(model, model.selectedSave);
+                System.exit(0);
+            }
             case "main-menu" -> model.screen = GameModel.Screen.MAIN;
             case "back" -> {
                 if (model.screen == GameModel.Screen.SETTINGS

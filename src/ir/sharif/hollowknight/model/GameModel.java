@@ -15,6 +15,9 @@ public final class GameModel {
     public static final int HEIGHT = 720;
     public static final int WORLD_WIDTH = 6200;
     public static final int FLOOR_Y = 610;
+    public static final int BOSS_GATE_X = 5320;
+    public static final int BOSS_GATE_WIDTH = 28;
+    public static final int BOSS_TRIGGER_X = BOSS_GATE_X + BOSS_GATE_WIDTH + 8;
 
     public enum Screen {
         MAIN, START, SETTINGS, GUIDE, ACHIEVEMENTS, GAME, PAUSE, INVENTORY, END
@@ -240,9 +243,10 @@ public final class GameModel {
                 box = p.bounds();
             }
         }
-        if (bossGateClosed && p.x < 5340 && p.x + p.w > 5320) {
-            p.x = 5320 - p.w;
-            p.vx = 0;
+        if (bossGateClosed && p.x < BOSS_GATE_X + BOSS_GATE_WIDTH
+                && p.x + p.w > BOSS_GATE_X) {
+            p.x = BOSS_GATE_X + BOSS_GATE_WIDTH + 1;
+            p.vx = Math.max(0, p.vx);
         }
     }
 
@@ -350,7 +354,7 @@ public final class GameModel {
         if (boss == null || !boss.alive) {
             return;
         }
-        if (player.x > 5290) {
+        if (player.x >= BOSS_TRIGGER_X) {
             bossGateClosed = true;
         }
         if (!bossGateClosed) {

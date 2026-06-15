@@ -32,6 +32,9 @@ java -cp out ir.sharif.hollowknight.Main
 - `I`: inventory
 - `Esc`: pause
 
+The pause menu includes `SAVE & MAIN MENU` and `SAVE & QUIT GAME`. Both save
+the current slot before leaving.
+
 ## Cheat Codes
 
 Cheat codes work during gameplay:

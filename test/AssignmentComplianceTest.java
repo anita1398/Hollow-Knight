@@ -16,6 +16,7 @@ public final class AssignmentComplianceTest {
         testCharmNotches();
         testEnemyRequirements();
         testSpikeRecovery();
+        testBossGateEntry();
         testCheatInputDoesNotBreakControls();
         testSaveRoundTrip();
         System.out.println("Assignment compliance test passed");
@@ -166,6 +167,26 @@ public final class AssignmentComplianceTest {
                 KeyEvent.CTRL_DOWN_MASK, KeyEvent.VK_G, 'G'));
         keyboard.keyPressed(godMode);
         check(!model.godMode, "God Mode could not be toggled off after releasing G");
+    }
+
+    private static void testBossGateEntry() {
+        GameModel model = new GameModel();
+        model.newGame();
+        model.player.x = GameModel.BOSS_GATE_X - model.player.w - 2;
+        model.player.y = GameModel.FLOOR_Y - model.player.h;
+        model.update(1.0 / 60.0);
+        check(!model.bossGateClosed, "Boss gate closed before the player entered the arena");
+
+        model.player.x = GameModel.BOSS_TRIGGER_X;
+        model.update(1.0 / 60.0);
+        check(model.bossGateClosed, "Boss gate did not close after entering the arena");
+
+        model.player.x = GameModel.BOSS_GATE_X + 5;
+        model.keyPressed(KeyEvent.VK_LEFT);
+        model.update(1.0 / 60.0);
+        model.keyReleased(KeyEvent.VK_LEFT);
+        check(model.player.x > GameModel.BOSS_GATE_X + GameModel.BOSS_GATE_WIDTH,
+                "Boss gate trapped the player on its outside edge");
     }
 
     private static void check(boolean condition, String message) {

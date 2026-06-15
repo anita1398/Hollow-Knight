@@ -265,10 +265,11 @@ public final class GameView extends JPanel {
         }
         if (model.bossGateClosed) {
             g.setColor(new Color(12, 13, 18));
-            g.fillRect(5314, 330, 28, GameModel.FLOOR_Y - 330);
+            g.fillRect(GameModel.BOSS_GATE_X, 330, GameModel.BOSS_GATE_WIDTH,
+                    GameModel.FLOOR_Y - 330);
             g.setColor(new Color(180, 190, 195));
             for (int y = 340; y < GameModel.FLOOR_Y; y += 35) {
-                g.fillRect(5314, y, 28, 6);
+                g.fillRect(GameModel.BOSS_GATE_X, y, GameModel.BOSS_GATE_WIDTH, 6);
             }
         }
     }
@@ -501,8 +502,9 @@ public final class GameView extends JPanel {
         button(g, "resume", "CONTINUE", 440, 205, 400, 54);
         button(g, "inventory", "INVENTORY", 440, 274, 400, 54);
         button(g, "settings", "SETTINGS", 440, 343, 400, 54);
-        button(g, "save-exit", "SAVE & EXIT", 440, 412, 400, 54);
-        label(g, "Cheats: Ctrl+B / N / H / S / G", 485, 510, 16, new Color(180, 200, 210));
+        button(g, "save-exit", "SAVE & MAIN MENU", 440, 412, 400, 54);
+        button(g, "quit-from-game", "SAVE & QUIT GAME", 440, 481, 400, 54);
+        label(g, "Cheats: Ctrl+B / N / H / S / G", 485, 580, 16, new Color(180, 200, 210));
     }
 
     private void drawInventory(Graphics2D g) {
