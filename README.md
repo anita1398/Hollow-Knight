@@ -32,7 +32,18 @@ java -cp out ir.sharif.hollowknight.Main
 - `I`: inventory
 - `Esc`: pause
 
-Cheats use `Ctrl` with `B`, `N`, `H`, `S`, or `G`.
+## Cheat Codes
+
+Cheat codes work during gameplay:
+
+- `Ctrl + B` - Boss Arena Teleport: moves the Knight directly to the
+  entrance of the False Knight arena.
+- `Ctrl + N` - Noclip / Spectator Mode: toggles fast free movement without
+  gravity or collision. Use the arrow keys and jump/down keys to fly.
+- `Ctrl + H` - Emergency Heal: immediately restores all health masks.
+- `Ctrl + S` - Refill Soul Vessel: immediately fills the soul vessel to 99.
+- `Ctrl + G` - God Mode: toggles complete immunity to enemies, projectiles,
+  spikes, and boss attacks.
 
 Save files are stored as JSON in the local `saves` directory.
 Each save keeps player statistics, boss state, settings, charms, achievements,
