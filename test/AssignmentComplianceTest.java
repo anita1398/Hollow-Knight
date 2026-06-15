@@ -12,6 +12,7 @@ public final class AssignmentComplianceTest {
         testHowlingWraiths();
         testCharmNotches();
         testEnemyRequirements();
+        testSpikeRecovery();
         testSaveRoundTrip();
         System.out.println("Assignment compliance test passed");
     }
@@ -114,6 +115,28 @@ public final class AssignmentComplianceTest {
             guardianModel.update(1.0 / 30.0);
         }
         check(guardian.enraged, "Crystal Guardian did not enter enraged charge state");
+    }
+
+    private static void testSpikeRecovery() {
+        GameModel model = new GameModel();
+        model.newGame();
+        double originalSafeX = model.player.safeX;
+        model.player.x = 1115;
+        model.player.y = GameModel.FLOOR_Y - model.player.h;
+        model.player.onGround = true;
+        model.update(1.0 / 60.0);
+        check(model.player.x == originalSafeX,
+                "Player respawned on the spike instead of the previous safe point");
+        check(model.player.safeX == originalSafeX,
+                "Hazard edge was incorrectly stored as a safe checkpoint");
+
+        model.keyPressed(KeyEvent.VK_LEFT);
+        for (int i = 0; i < 10; i++) {
+            model.update(1.0 / 60.0);
+        }
+        model.keyReleased(KeyEvent.VK_LEFT);
+        check(model.player.x < originalSafeX,
+                "Player could not move away after spike recovery");
     }
 
     private static void check(boolean condition, String message) {

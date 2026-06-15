@@ -217,7 +217,7 @@ public final class GameModel {
             damagePlayer(1);
             respawnAtSafeSpot();
         }
-        if (p.onGround) {
+        if (p.onGround && isSafeCheckpoint(p.bounds())) {
             p.safeX = p.x;
             p.safeY = p.y;
             p.doubleJumpAvailable = true;
@@ -627,6 +627,21 @@ public final class GameModel {
             }
         }
         return false;
+    }
+
+    private boolean isSafeCheckpoint(Rectangle playerBox) {
+        Rectangle safetyZone = new Rectangle(
+                playerBox.x - 45,
+                playerBox.y - 10,
+                playerBox.width + 90,
+                playerBox.height + 25
+        );
+        for (Rectangle spike : spikes) {
+            if (safetyZone.intersects(spike)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private void castSpell() {
