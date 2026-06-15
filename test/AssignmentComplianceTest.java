@@ -1,7 +1,10 @@
+import ir.sharif.hollowknight.controller.GameController;
 import ir.sharif.hollowknight.model.GameModel;
 import ir.sharif.hollowknight.persistence.SaveManager;
+import ir.sharif.hollowknight.view.GameView;
 
 import java.awt.event.KeyEvent;
+import java.awt.event.KeyListener;
 
 public final class AssignmentComplianceTest {
     private AssignmentComplianceTest() {
@@ -13,6 +16,7 @@ public final class AssignmentComplianceTest {
         testCharmNotches();
         testEnemyRequirements();
         testSpikeRecovery();
+        testCheatInputDoesNotBreakControls();
         testSaveRoundTrip();
         System.out.println("Assignment compliance test passed");
     }
@@ -137,6 +141,31 @@ public final class AssignmentComplianceTest {
         model.keyReleased(KeyEvent.VK_LEFT);
         check(model.player.x < originalSafeX,
                 "Player could not move away after spike recovery");
+    }
+
+    private static void testCheatInputDoesNotBreakControls() {
+        GameModel model = new GameModel();
+        model.newGame();
+        GameView view = new GameView(model);
+        new GameController(model, view);
+        KeyListener keyboard = view.getKeyListeners()[0];
+
+        KeyEvent godMode = new KeyEvent(view, KeyEvent.KEY_PRESSED, 1,
+                KeyEvent.CTRL_DOWN_MASK, KeyEvent.VK_G, 'G');
+        keyboard.keyPressed(godMode);
+        keyboard.keyPressed(godMode);
+        check(model.godMode, "Held Ctrl+G toggled God Mode more than once");
+
+        KeyEvent moveLeft = new KeyEvent(view, KeyEvent.KEY_PRESSED, 2,
+                KeyEvent.CTRL_DOWN_MASK, KeyEvent.VK_LEFT, KeyEvent.CHAR_UNDEFINED);
+        keyboard.keyPressed(moveLeft);
+        check(model.keys.contains(KeyEvent.VK_LEFT),
+                "Ctrl blocked normal movement keys after a cheat");
+
+        keyboard.keyReleased(new KeyEvent(view, KeyEvent.KEY_RELEASED, 3,
+                KeyEvent.CTRL_DOWN_MASK, KeyEvent.VK_G, 'G'));
+        keyboard.keyPressed(godMode);
+        check(!model.godMode, "God Mode could not be toggled off after releasing G");
     }
 
     private static void check(boolean condition, String message) {

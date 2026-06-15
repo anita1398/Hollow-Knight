@@ -520,6 +520,12 @@ public final class GameModel {
         }
     }
 
+    public void clearInput() {
+        keys.clear();
+        player.vx = 0;
+        player.focusTime = 0;
+    }
+
     private void jump() {
         if (player.focusTime > 0) {
             return;

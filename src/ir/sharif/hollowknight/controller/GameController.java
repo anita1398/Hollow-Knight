@@ -11,12 +11,17 @@ import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
+import java.util.HashSet;
+import java.util.Set;
 
 public final class GameController {
     private final GameModel model;
     private final GameView view;
     private final SaveManager saveManager = new SaveManager();
     private final AudioManager audioManager = new AudioManager();
+    private final Set<Integer> activeCheats = new HashSet<>();
     private final Timer timer;
     private long lastFrame = System.nanoTime();
 
@@ -25,6 +30,13 @@ public final class GameController {
         this.view = view;
         view.addKeyListener(new KeyboardHandler());
         view.addMouseListener(new MouseHandler());
+        view.addFocusListener(new FocusAdapter() {
+            @Override
+            public void focusLost(FocusEvent event) {
+                activeCheats.clear();
+                model.clearInput();
+            }
+        });
         saveManager.refreshSlots(model);
         timer = new Timer(16, event -> tick());
     }
@@ -55,28 +67,48 @@ public final class GameController {
     private final class KeyboardHandler extends KeyAdapter {
         @Override
         public void keyPressed(KeyEvent event) {
-            if (event.isControlDown()) {
-                model.cheat(event.getKeyCode());
-            } else {
-                model.keyPressed(event.getKeyCode());
-                if (model.screen == GameModel.Screen.GAME) {
-                    if (event.getKeyCode() == model.settings.attackKey) {
-                        audioManager.playEffect(model.settings.sfxEnabled, 5);
-                    } else if (event.getKeyCode() == model.settings.jumpKey) {
-                        audioManager.playEffect(model.settings.sfxEnabled, 2);
-                    } else if (event.getKeyCode() == model.settings.dashKey) {
-                        audioManager.playEffect(model.settings.sfxEnabled, 8);
-                    } else if (event.getKeyCode() == model.settings.spellKey) {
-                        audioManager.playEffect(model.settings.sfxEnabled, 11);
-                    }
+            int code = event.getKeyCode();
+            if (event.isControlDown() && isCheatKey(code)) {
+                if (activeCheats.add(code)) {
+                    model.cheat(code);
                 }
+            } else if (code != KeyEvent.VK_CONTROL) {
+                model.keyPressed(code);
+                playInputSound(code);
             }
             view.repaint();
         }
 
+        private void playInputSound(int code) {
+            if (model.screen == GameModel.Screen.GAME) {
+                if (code == model.settings.attackKey) {
+                    audioManager.playEffect(model.settings.sfxEnabled, 5);
+                } else if (code == model.settings.jumpKey || code == KeyEvent.VK_SPACE) {
+                    audioManager.playEffect(model.settings.sfxEnabled, 2);
+                } else if (code == model.settings.dashKey) {
+                    audioManager.playEffect(model.settings.sfxEnabled, 8);
+                } else if (code == model.settings.spellKey) {
+                    audioManager.playEffect(model.settings.sfxEnabled, 11);
+                }
+            }
+        }
+
+        private boolean isCheatKey(int code) {
+            return code == KeyEvent.VK_B
+                    || code == KeyEvent.VK_N
+                    || code == KeyEvent.VK_H
+                    || code == KeyEvent.VK_S
+                    || code == KeyEvent.VK_G;
+        }
+
         @Override
         public void keyReleased(KeyEvent event) {
-            model.keyReleased(event.getKeyCode());
+            int code = event.getKeyCode();
+            activeCheats.remove(code);
+            if (code == KeyEvent.VK_CONTROL) {
+                return;
+            }
+            model.keyReleased(code);
         }
     }
 
