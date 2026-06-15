@@ -115,7 +115,9 @@ public final class GameView extends JPanel {
         heading(g, "SELECT A JOURNEY");
         button(g, "new-game", "NEW GAME", 440, 180, 400, 60);
         for (int i = 0; i < 4; i++) {
-            button(g, "slot-" + i, "SAVE SLOT " + (i + 1), 440, 270 + i * 72, 400, 54);
+            String state = model.saveSlots[i] ? "CONTINUE" : "EMPTY";
+            button(g, "slot-" + i, "SAVE SLOT " + (i + 1) + "  -  " + state,
+                    440, 270 + i * 72, 400, 54);
         }
         button(g, "back", "BACK", 515, 610, 250, 48);
     }
@@ -138,6 +140,7 @@ public final class GameView extends JPanel {
         label(g, "Jump Z/Space   Attack X   Dash C   Spell V   Focus A", 350, 462,
                 18, new Color(184, 205, 214));
         label(g, "Pause Esc   Inventory I", 350, 499, 18, new Color(184, 205, 214));
+        button(g, "audio-reset", "RESET AUDIO", 745, 475, 170, 45);
         button(g, "back", "BACK", 515, 590, 250, 48);
     }
 
@@ -149,6 +152,7 @@ public final class GameView extends JPanel {
                 "Arrow Keys  -  move and aim the nail",
                 "Z or Space  -  jump / double jump     C  -  dash",
                 "X  -  nail attack     V  -  Vengeful Spirit",
+                "Up + V  -  Howling Wraiths     E  -  talk to Zote",
                 "Hold A  -  spend 33 soul to restore one mask",
                 "Down + X in air  -  pogo from spikes and enemies",
                 "I  -  inventory     Esc  -  pause",
@@ -202,12 +206,14 @@ public final class GameView extends JPanel {
         drawPlatforms(g, camera, crystal);
         drawSpikes(g, camera, crystal);
         drawEnemies(g, camera);
+        drawZote(g, camera);
         drawBoss(g, camera);
         drawProjectiles(g, camera);
         drawPlayer(g);
         g.translate(camera, 0);
         drawHud(g);
         drawAreaLabel(g);
+        drawDialogue(g);
         if (darken) {
             g.setColor(new Color(0, 0, 0, 155));
             g.fillRect(0, 0, getWidth(), getHeight());
@@ -352,6 +358,32 @@ public final class GameView extends JPanel {
         g.fillOval(x + 111, y + 98, 35, 35);
     }
 
+    private void drawZote(Graphics2D g, int camera) {
+        if (model.zoteX < camera - 100 || model.zoteX > camera + getWidth() + 100) {
+            return;
+        }
+        int x = (int) model.zoteX;
+        int bob = (int) (Math.sin(model.elapsedSeconds * 3) * 2);
+        int y = (int) model.zoteY + bob;
+        g.setColor(new Color(38, 34, 45));
+        g.fillRoundRect(x + 7, y + 26, 38, 39, 16, 16);
+        g.setColor(new Color(224, 220, 199));
+        g.fillOval(x + 3, y + 4, 46, 36);
+        g.setStroke(new BasicStroke(4, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.drawLine(x + 12, y + 12, x + 5, y - 7);
+        g.drawLine(x + 40, y + 12, x + 47, y - 7);
+        g.setColor(INK);
+        g.fillOval(x + 14, y + 20, 5, 7);
+        g.fillOval(x + 31, y + 20, 5, 7);
+        g.setColor(new Color(177, 184, 188));
+        g.drawLine(x + 43, y + 42, x + 65, y + 62);
+        if (model.isNearZote() && !model.dialogueActive) {
+            g.setColor(new Color(5, 8, 15, 210));
+            g.fillRoundRect(x - 22, y - 52, 96, 32, 12, 12);
+            label(g, "E  TALK", x - 4, y - 30, 14, PALE);
+        }
+    }
+
     private void drawProjectiles(Graphics2D g, int camera) {
         for (GameModel.Projectile projectile : model.projectiles) {
             g.setColor(projectile.enemyOwned ? new Color(236, 94, 184) : new Color(235, 246, 250));
@@ -396,6 +428,15 @@ public final class GameView extends JPanel {
             int radius = 45 + (int) (p.focusTime * 12);
             g.fillOval(x + p.w / 2 - radius, y + p.h / 2 - radius, radius * 2, radius * 2);
         }
+        if (model.wraithTime > 0) {
+            int alpha = (int) Math.max(30, 190 * model.wraithTime / 0.45);
+            g.setColor(new Color(225, 240, 255, alpha));
+            g.setStroke(new BasicStroke(7, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            for (int i = -1; i <= 1; i++) {
+                int wx = x + p.w / 2 + i * 27;
+                g.drawArc(wx - 20, y - 105 - Math.abs(i) * 8, 40, 100, 20, 140);
+            }
+        }
     }
 
     private void drawHud(Graphics2D g) {
@@ -437,6 +478,20 @@ public final class GameView extends JPanel {
         g.setFont(SMALL);
         g.setColor(new Color(210, 230, 235, 110));
         centered(g, area, 640, 40);
+    }
+
+    private void drawDialogue(Graphics2D g) {
+        if (!model.dialogueActive) {
+            return;
+        }
+        g.setColor(new Color(4, 7, 13, 235));
+        g.fillRoundRect(145, 530, 990, 135, 22, 22);
+        g.setColor(new Color(175, 210, 218));
+        g.setStroke(new BasicStroke(2));
+        g.drawRoundRect(145, 530, 990, 135, 22, 22);
+        label(g, "ZOTE THE MIGHTY", 190, 570, 18, CYAN);
+        label(g, model.dialogueText, 190, 610, 19, PALE);
+        label(g, "Enter / E", 990, 642, 14, new Color(160, 180, 190));
     }
 
     private void drawPause(Graphics2D g) {

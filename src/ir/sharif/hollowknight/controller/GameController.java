@@ -25,6 +25,7 @@ public final class GameController {
         this.view = view;
         view.addKeyListener(new KeyboardHandler());
         view.addMouseListener(new MouseHandler());
+        saveManager.refreshSlots(model);
         timer = new Timer(16, event -> tick());
     }
 
@@ -37,6 +38,15 @@ public final class GameController {
         double dt = (now - lastFrame) / 1_000_000_000.0;
         lastFrame = now;
         model.update(dt);
+        if (model.pendingSound != 0) {
+            audioManager.playEffect(model.settings.sfxEnabled, switch (model.pendingSound) {
+                case 2 -> 0;
+                case 3 -> 7;
+                case 4 -> 10;
+                default -> 3;
+            });
+            model.pendingSound = 0;
+        }
         audioManager.updateMusic(model.settings.musicEnabled, model.settings.musicVolume,
                 model.screen == GameModel.Screen.GAME && model.player.x > 3000);
         view.repaint();
@@ -56,6 +66,8 @@ public final class GameController {
                         audioManager.playEffect(model.settings.sfxEnabled, 2);
                     } else if (event.getKeyCode() == model.settings.dashKey) {
                         audioManager.playEffect(model.settings.sfxEnabled, 8);
+                    } else if (event.getKeyCode() == model.settings.spellKey) {
+                        audioManager.playEffect(model.settings.sfxEnabled, 11);
                     }
                 }
             }
@@ -113,6 +125,11 @@ public final class GameController {
             }
             case "music-toggle" -> model.settings.musicEnabled = !model.settings.musicEnabled;
             case "sfx-toggle" -> model.settings.sfxEnabled = !model.settings.sfxEnabled;
+            case "audio-reset" -> {
+                model.settings.musicEnabled = true;
+                model.settings.sfxEnabled = true;
+                model.settings.musicVolume = 70;
+            }
             case "volume-down" ->
                     model.settings.musicVolume = Math.max(0, model.settings.musicVolume - 10);
             case "volume-up" ->

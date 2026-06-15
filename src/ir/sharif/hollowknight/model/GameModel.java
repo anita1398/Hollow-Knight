@@ -4,6 +4,7 @@ import java.awt.Rectangle;
 import java.awt.event.KeyEvent;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
@@ -63,7 +64,9 @@ public final class GameModel {
     public final EnumMap<Charm, Boolean> charms = new EnumMap<>(Charm.class);
     public final EnumMap<Achievement, Boolean> achievements = new EnumMap<>(Achievement.class);
     public final Set<Integer> keys = new HashSet<>();
+    public final Set<EnemyType> defeatedTypes = EnumSet.noneOf(EnemyType.class);
     public final Settings settings = new Settings();
+    public final boolean[] saveSlots = new boolean[4];
     public final Random random = new Random();
 
     public Screen screen = Screen.MAIN;
@@ -77,9 +80,17 @@ public final class GameModel {
     public int selectedSave;
     public String toast = "";
     public double toastTime;
+    public double wraithTime;
     public boolean godMode;
     public boolean noclip;
     public boolean bossGateClosed;
+    public boolean dialogueActive;
+    public boolean zoteIntroduced;
+    public int dialogueIndex;
+    public final double zoteX = 2725;
+    public final double zoteY = FLOOR_Y - 65;
+    public String dialogueText = "";
+    public int pendingSound;
 
     public GameModel() {
         for (Charm charm : Charm.values()) {
@@ -100,6 +111,12 @@ public final class GameModel {
         noclip = false;
         bossGateClosed = false;
         projectiles.clear();
+        defeatedTypes.clear();
+        dialogueActive = false;
+        dialogueIndex = 0;
+        dialogueText = "";
+        zoteIntroduced = false;
+        wraithTime = 0;
         for (Achievement achievement : Achievement.values()) {
             achievements.put(achievement, false);
         }
@@ -136,6 +153,12 @@ public final class GameModel {
 
     private void updatePlayer(double dt) {
         Player p = player;
+        wraithTime = Math.max(0, wraithTime - dt);
+        if (dialogueActive) {
+            p.vx = 0;
+            p.vy = 0;
+            return;
+        }
         boolean left = keys.contains(settings.leftKey);
         boolean right = keys.contains(settings.rightKey);
 
@@ -178,6 +201,7 @@ public final class GameModel {
                 p.health++;
                 p.soul -= 33;
                 p.focusTime = 0;
+                pendingSound = 4;
                 toast("Mask restored");
             }
         } else {
@@ -257,10 +281,16 @@ public final class GameModel {
                     }
                 }
                 case MOSQUITO -> {
-                    if (Math.hypot(dx, dy) < 520) {
+                    if (enemy.stateTime > 0) {
+                        enemy.stateTime -= dt;
+                        enemy.x += enemy.attackVx * dt;
+                        enemy.y += enemy.attackVy * dt;
+                    } else if (Math.hypot(dx, dy) < 520 && enemy.cooldown <= 0) {
                         double length = Math.max(1, Math.hypot(dx, dy));
-                        enemy.x += dx / length * enemy.speed * dt;
-                        enemy.y += dy / length * enemy.speed * dt;
+                        enemy.attackVx = dx / length * 340;
+                        enemy.attackVy = dy / length * 340;
+                        enemy.stateTime = 0.85;
+                        enemy.cooldown = 1.7;
                     } else {
                         enemy.y += Math.sin(elapsedSeconds * 2 + enemy.spawnX) * 25 * dt;
                     }
@@ -269,8 +299,17 @@ public final class GameModel {
                     if (Math.abs(dx) < 420 && Math.abs(dy) < 100) {
                         enemy.direction = dx > 0 ? 1 : -1;
                         enemy.x += enemy.direction * 330 * dt;
+                        enemy.patrolTime = 2.5;
+                        enemy.stateTime = 0;
+                    } else if (enemy.stateTime > 0) {
+                        enemy.stateTime -= dt;
                     } else {
                         enemy.x += enemy.direction * enemy.speed * dt;
+                        enemy.patrolTime -= dt;
+                        if (enemy.patrolTime <= 0) {
+                            enemy.stateTime = 1.0;
+                            enemy.patrolTime = 2.5;
+                        }
                         if (enemy.x < enemy.minX || enemy.x > enemy.maxX) {
                             enemy.direction *= -1;
                         }
@@ -278,15 +317,31 @@ public final class GameModel {
                 }
                 case CRYSTAL_GUARDIAN -> {
                     enemy.direction = dx > 0 ? 1 : -1;
-                    if (Math.abs(dx) < 650 && Math.abs(dy) < 130 && enemy.cooldown <= 0) {
+                    if (enemy.enraged) {
+                        enemy.stateTime -= dt;
+                        enemy.x += enemy.direction * 285 * dt;
+                        if (enemy.stateTime <= 0) {
+                            enemy.enraged = false;
+                            enemy.cooldown = 1.5;
+                        }
+                    } else if (enemy.stateTime > 0) {
+                        enemy.stateTime -= dt;
+                        if (enemy.stateTime <= 0) {
+                            enemy.enraged = true;
+                            enemy.stateTime = 0.8;
+                        }
+                    } else if (Math.abs(dx) < 650 && Math.abs(dy) < 130 && enemy.cooldown <= 0) {
                         projectiles.add(new Projectile(enemy.x + 25, enemy.y + 35,
                                 enemy.direction * 620, 0, true, 3.0));
-                        enemy.cooldown = 2.2;
+                        enemy.stateTime = 0.4;
                     }
                 }
             }
             if (player.bounds().intersects(enemy.bounds())) {
                 damagePlayer(1);
+            }
+            if (enemy.type == EnemyType.CRYSTAL_GUARDIAN) {
+                enemy.x = clamp(enemy.x, enemy.minX, enemy.maxX);
             }
         }
     }
@@ -404,7 +459,7 @@ public final class GameModel {
                 projectile.life = 0;
             }
             if (!projectile.enemyOwned) {
-                if (hitEnemies(projectile.bounds(), projectile.damage)) {
+                if (hitEnemies(projectile.bounds(), projectile.damage, false)) {
                     projectile.life = 0;
                 }
             }
@@ -434,7 +489,13 @@ public final class GameModel {
     public void keyPressed(int code) {
         keys.add(code);
         if (screen == Screen.GAME) {
-            if (code == settings.jumpKey || code == KeyEvent.VK_SPACE) {
+            if (dialogueActive) {
+                if (code == KeyEvent.VK_ENTER || code == settings.interactKey) {
+                    advanceDialogue();
+                }
+            } else if (code == settings.interactKey && isNearZote()) {
+                startDialogue();
+            } else if (code == settings.jumpKey || code == KeyEvent.VK_SPACE) {
                 jump();
             } else if (code == settings.dashKey) {
                 dash();
@@ -512,16 +573,23 @@ public final class GameModel {
     }
 
     private boolean hitEnemies(Rectangle hitbox, int damage) {
+        return hitEnemies(hitbox, damage, true);
+    }
+
+    private boolean hitEnemies(Rectangle hitbox, int damage, boolean awardSoul) {
         boolean hit = false;
         for (Enemy enemy : enemies) {
             if (enemy.alive && hitbox.intersects(enemy.bounds())) {
                 enemy.health -= damage;
                 enemy.x += player.facing * 22;
                 hit = true;
-                gainSoul();
+                if (awardSoul) {
+                    gainSoul();
+                }
                 if (enemy.health <= 0) {
                     enemy.alive = false;
                     kills++;
+                    defeatedTypes.add(enemy.type);
                     checkHunterAchievement();
                 }
             }
@@ -529,7 +597,9 @@ public final class GameModel {
         if (boss != null && boss.alive && hitbox.intersects(boss.bounds())) {
             boss.health -= damage;
             hit = true;
-            gainSoul();
+            if (awardSoul) {
+                gainSoul();
+            }
             if (boss.health <= 0) {
                 boss.alive = false;
                 bossGateClosed = false;
@@ -547,6 +617,7 @@ public final class GameModel {
     private void gainSoul() {
         int amount = charms.get(Charm.SOUL_CATCHER) ? 17 : 11;
         player.soul = Math.min(99, player.soul + amount);
+        pendingSound = 3;
     }
 
     private boolean intersectsSpike(Rectangle hitbox) {
@@ -563,8 +634,56 @@ public final class GameModel {
             return;
         }
         player.soul -= 33;
-        projectiles.add(new Projectile(player.x + player.w / 2.0, player.y + 25,
-                player.facing * 650, 0, false, 2.0, 2));
+        if (keys.contains(settings.upKey)) {
+            Rectangle hitbox = new Rectangle((int) player.x - 45, (int) player.y - 105,
+                    player.w + 90, 115);
+            hitEnemies(hitbox, 3, false);
+            wraithTime = 0.45;
+            toast("Howling Wraiths");
+        } else {
+            projectiles.add(new Projectile(player.x + player.w / 2.0, player.y + 25,
+                    player.facing * 650, 0, false, 2.0, 2));
+        }
+    }
+
+    public boolean isNearZote() {
+        return Math.abs(player.x - zoteX) < 115 && Math.abs(player.y - zoteY) < 90;
+    }
+
+    private void startDialogue() {
+        dialogueActive = true;
+        dialogueIndex = 0;
+        dialogueText = zoteIntroduced
+                ? randomPrecept()
+                : "You there! Why are you skulking about in the shadows?";
+    }
+
+    private void advanceDialogue() {
+        if (zoteIntroduced) {
+            dialogueActive = false;
+            dialogueText = "";
+            return;
+        }
+        dialogueIndex++;
+        if (dialogueIndex == 1) {
+            dialogueText = "I am Zote the Mighty, a knight of great renown.";
+        } else if (dialogueIndex == 2) {
+            dialogueText = "Precept One: Always win your battles.";
+        } else {
+            zoteIntroduced = true;
+            dialogueActive = false;
+            dialogueText = "";
+        }
+    }
+
+    private String randomPrecept() {
+        String[] precepts = {
+                "Precept Four: Forget your past.",
+                "Precept Eleven: Mothers will always betray you.",
+                "Precept Thirty-Seven: Borrow, but do not lend.",
+                "Precept Fifty-Seven: Obey all precepts."
+        };
+        return precepts[random.nextInt(precepts.length)];
     }
 
     public void damagePlayer(int amount) {
@@ -572,6 +691,7 @@ public final class GameModel {
             return;
         }
         player.health -= amount;
+        pendingSound = 2;
         player.invincibleTime = 1.0;
         player.vx = -player.facing * 330;
         player.vy = -300;
@@ -628,15 +748,7 @@ public final class GameModel {
     }
 
     private void checkHunterAchievement() {
-        boolean allTypes = true;
-        for (EnemyType type : EnemyType.values()) {
-            boolean typeAlive = enemies.stream().anyMatch(e -> e.type == type && e.alive);
-            if (typeAlive) {
-                allTypes = false;
-                break;
-            }
-        }
-        if (allTypes) {
+        if (defeatedTypes.size() == EnemyType.values().length) {
             unlock(Achievement.TRUE_HUNTER);
         }
     }
@@ -720,8 +832,10 @@ public final class GameModel {
         enemies.add(new Enemy(EnemyType.CRAWLID, 650, FLOOR_Y - 34, 500, 1020, 85, 2));
         enemies.add(new Enemy(EnemyType.MOSQUITO, 1510, 300, 1330, 1800, 105, 2));
         enemies.add(new Enemy(EnemyType.HUSK_HORNHEAD, 2250, FLOOR_Y - 58, 2050, 2670, 70, 4));
+        enemies.add(new Enemy(EnemyType.CRYSTAL_GUARDIAN, 2480, FLOOR_Y - 80, 2400, 2580, 0, 6));
         enemies.add(new Enemy(EnemyType.CRAWLID, 3180, FLOOR_Y - 34, 2920, 3500, 100, 2));
         enemies.add(new Enemy(EnemyType.MOSQUITO, 3850, 300, 3700, 4250, 125, 3));
+        enemies.add(new Enemy(EnemyType.HUSK_HORNHEAD, 4320, FLOOR_Y - 58, 4100, 4400, 80, 4));
         enemies.add(new Enemy(EnemyType.CRYSTAL_GUARDIAN, 4660, FLOOR_Y - 80, 4500, 5000, 0, 6));
     }
 
@@ -749,6 +863,7 @@ public final class GameModel {
         public int dashKey = KeyEvent.VK_C;
         public int focusKey = KeyEvent.VK_A;
         public int spellKey = KeyEvent.VK_V;
+        public int interactKey = KeyEvent.VK_E;
     }
 
     public static final class Player {
@@ -793,9 +908,14 @@ public final class GameModel {
         public double x;
         public double y;
         public double cooldown;
+        public double stateTime;
+        public double patrolTime = 2.5;
+        public double attackVx;
+        public double attackVy;
         public int direction = 1;
         public int health;
         public boolean alive = true;
+        public boolean enraged;
 
         public Enemy(EnemyType type, double x, double y, double minX, double maxX,
                      double speed, int health) {

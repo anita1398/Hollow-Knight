@@ -26,10 +26,14 @@ java -cp out ir.sharif.hollowknight.Main
 - `X`: nail attack
 - `C`: dash
 - `V`: Vengeful Spirit
+- `Up + V`: Howling Wraiths
 - Hold `A`: focus and heal
+- `E`: interact with Zote
 - `I`: inventory
 - `Esc`: pause
 
 Cheats use `Ctrl` with `B`, `N`, `H`, `S`, or `G`.
 
 Save files are stored as JSON in the local `saves` directory.
+Each save keeps player statistics, boss state, settings, charms, achievements,
+and NPC progress.

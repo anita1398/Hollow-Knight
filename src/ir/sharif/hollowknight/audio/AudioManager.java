@@ -8,23 +8,41 @@ import javax.sound.sampled.FloatControl;
 public final class AudioManager {
     private Clip music;
     private boolean crystalTheme;
+    private double fade;
 
     public void updateMusic(boolean enabled, int volume, boolean crystal) {
         if (!enabled) {
             stopMusic();
             return;
         }
-        if (music == null || crystal != crystalTheme) {
-            stopMusic();
+        if (music == null) {
             crystalTheme = crystal;
             music = createToneLoop(crystal ? 174.61 : 130.81, crystal ? 261.63 : 196.00);
             if (music != null) {
                 music.loop(Clip.LOOP_CONTINUOUSLY);
             }
+            fade = 0;
+        } else if (crystal != crystalTheme) {
+            fade = Math.max(0, fade - 0.055);
+            applyVolume(volume, fade);
+            if (fade <= 0) {
+                closeMusic();
+                crystalTheme = crystal;
+                music = createToneLoop(crystal ? 174.61 : 130.81, crystal ? 261.63 : 196.00);
+                if (music != null) {
+                    music.loop(Clip.LOOP_CONTINUOUSLY);
+                }
+            }
+            return;
         }
+        fade = Math.min(1, fade + 0.035);
+        applyVolume(volume, fade);
+    }
+
+    private void applyVolume(int volume, double fadeMultiplier) {
         if (music != null && music.isControlSupported(FloatControl.Type.MASTER_GAIN)) {
             FloatControl gain = (FloatControl) music.getControl(FloatControl.Type.MASTER_GAIN);
-            float normalized = Math.max(0.01f, volume / 100f);
+            float normalized = Math.max(0.01f, (float) (volume / 100f * fadeMultiplier));
             float decibels = (float) (20.0 * Math.log10(normalized));
             gain.setValue(Math.max(gain.getMinimum(), Math.min(gain.getMaximum(), decibels)));
         }
@@ -82,6 +100,11 @@ public final class AudioManager {
     }
 
     private void stopMusic() {
+        closeMusic();
+        fade = 0;
+    }
+
+    private void closeMusic() {
         if (music != null) {
             music.stop();
             music.close();
