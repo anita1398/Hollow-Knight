@@ -1,0 +1,27 @@
+# Java build output
+out/
+out-test/
+*.class
+
+# Local saves and packaged submissions
+saves/
+submission/
+verify-package/
+*.zip
+
+# Temporary PDF extraction tools
+node_modules/
+.npm-cache/
+package.json
+package-lock.json
+sources.txt
+
+# Assignment document and local IDE files
+*.pdf
+.idea/
+.vscode/
+*.iml
+
+# Operating system files
+.DS_Store
+Thumbs.db
