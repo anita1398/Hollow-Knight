@@ -25,3 +25,4 @@ sources.txt
 # Operating system files
 .DS_Store
 Thumbs.db
+publish-to-github.bat
