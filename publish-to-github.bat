@@ -7,8 +7,8 @@ echo Preparing Hollow Knight project for GitHub...
 git config --global --add safe.directory "%CD%"
 if errorlevel 1 goto error
 
-git config user.name "parhammansouri"
-git config user.email "parhammansouri@users.noreply.github.com"
+git config user.name "anita1398"
+git config user.email "anita1398@users.noreply.github.com"
 
 git add .gitignore PROJECT_REPORT.md README.md build.bat run.bat publish-to-github.bat src test
 if errorlevel 1 goto error
@@ -21,9 +21,9 @@ if errorlevel 1 (
 
 git remote get-url origin >nul 2>&1
 if errorlevel 1 (
-    git remote add origin https://github.com/parhammansouri/Hollow-Knight.git
+    git remote add origin https://github.com/anita1398/Hollow-Knight.git
 ) else (
-    git remote set-url origin https://github.com/parhammansouri/Hollow-Knight.git
+    git remote set-url origin https://github.com/anita1398/Hollow-Knight.git
 )
 if errorlevel 1 goto error
 
@@ -33,7 +33,7 @@ if errorlevel 1 goto error
 
 echo.
 echo Published successfully:
-echo https://github.com/parhammansouri/Hollow-Knight
+echo https://github.com/anita1398/Hollow-Knight
 pause
 exit /b 0
 
